@@ -4,9 +4,10 @@ const { Schema } = mongoose;
 const userSchema = new Schema({
     name: { type : String },
     age: { type : Number },
-    email: { type : String },
+    email: { type : String, required : true, unique : true, trim : true, lowercase : true },
     phone: { type : String },
-    password: { type : String }
+    password: { type : String, required : true },
+    image: { type : String }
 }, {
     timestamps : true
 })
