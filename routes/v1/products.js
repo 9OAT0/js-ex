@@ -92,9 +92,14 @@ router.post('/:id/orders', async function (req, res) {
       return send(res, 400, null, `not enough stock (in stock: ${product.stock}).`);
     }
 
-    // ตัด stock แล้วบันทึก Order
-    product.stock = product.stock - quantity;
-    await product.save();
+    // ตัด stock: เช็ก "stock ยังพอ" และลด stock ในคำสั่งเดียว
+    // ถ้ามีคนสั่งตัดหน้าไปก่อนจน stock ไม่พอแล้ว คำสั่งนี้จะไม่เจอ product (ได้ null)
+    const updated = await Product.findOneAndUpdate(
+      { _id: product._id, stock: { $gte: quantity } },
+      { $inc: { stock: -quantity } },
+      { returnDocument: 'after' }
+    );
+    if (!updated) return send(res, 400, null, 'not enough stock.');
 
     const order = await Order.create({
       product: product._id,
