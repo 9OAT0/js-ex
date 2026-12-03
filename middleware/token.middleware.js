@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const response = require('../utils/response');
 
-const JWT_SECRET = process.env.JWT_SECRET || '1234';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 module.exports = (req, res, next) => {
     // รับได้ทั้ง "Bearer <token>" และ "<token>"

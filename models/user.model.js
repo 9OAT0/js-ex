@@ -8,7 +8,7 @@ const userSchema = new Schema({
     phone: { type : String },
     password: { type : String, required : true },
     image: { type : String },
-    approve: { type : Boolean, default : false } // ต้องได้รับ approve ก่อนถึงจะ login ได้
+    approve: { type : Boolean, default : false }
 }, {
     timestamps : true
 })

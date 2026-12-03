@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../../models/user.model');
 const response = require('../../utils/response');
 
-const JWT_SECRET = process.env.JWT_SECRET || '1234';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // ตัด password ออกก่อนส่งกลับ
 function toPublic(user) {
