@@ -2,7 +2,7 @@
   "info": {
     "name": "js-ex Shop Order API (v1)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "ทดสอบ /api/v1 ตาม flow: register -> approve -> login -> products -> orders\n\nวิธีใช้: เปิด server (npm start) แล้วกด Run collection ได้เลย หรือรันทีละ request ตามลำดับ\nตัวแปร token, shopToken, shopId, productId จะถูกตั้งให้อัตโนมัติจาก test script\n\nหมายเหตุ: \"Register admin\" คือบัญชีแรกที่ approve อัตโนมัติ (ใช้ approve คนอื่น)\nถ้า DB มี user ที่ approve แล้วอยู่ก่อน ให้แก้ adminEmail/adminPassword ใน Variables เป็นบัญชีนั้น"
+    "description": "ทดสอบ /api/v1 ตาม flow: register -> approve -> login -> products -> orders\n\nวิธีใช้: เปิด server (npm start) แล้วกด Run collection ได้เลย หรือรันทีละ request ตามลำดับ\nตัวแปร shopEmail, shopId, token, productId จะถูกตั้งให้อัตโนมัติจาก test script"
   },
   "auth": {
     "type": "bearer",
@@ -36,14 +36,6 @@
       "value": "http://localhost:3000/api/v1"
     },
     {
-      "key": "adminEmail",
-      "value": "admin@shop.com"
-    },
-    {
-      "key": "adminPassword",
-      "value": "1234"
-    },
-    {
       "key": "shopEmail",
       "value": ""
     },
@@ -53,10 +45,6 @@
     },
     {
       "key": "token",
-      "value": ""
-    },
-    {
-      "key": "shopToken",
       "value": ""
     },
     {
@@ -72,81 +60,6 @@
     {
       "name": "1. Auth",
       "item": [
-        {
-          "name": "Register admin (first user, auto approve)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/register",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Admin Shop\",\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// รันครั้งแรก = 201, รันซ้ำ = 400 (email already exists) ก็ถือว่าโอเค",
-                  "pm.test(\"201 created or 400 already exists\", () => pm.expect(pm.response.code).to.be.oneOf([201, 400]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Login admin",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "",
-                  "pm.collectionVariables.set(\"token\", pm.response.json().data.token);"
-                ]
-              }
-            }
-          ]
-        },
         {
           "name": "Register shop (waiting for approval)",
           "request": {
@@ -235,11 +148,50 @@
           ]
         },
         {
+          "name": "Register same email again -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{shopEmail}}\",\n  \"password\": \"{{shopPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Approve shop",
           "request": {
             "method": "PUT",
             "header": [],
-            "url": "{{baseUrl}}/users/{{shopId}}/approve"
+            "url": "{{baseUrl}}/users/{{shopId}}/approve",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -287,7 +239,7 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "",
-                  "pm.collectionVariables.set(\"shopToken\", pm.response.json().data.token);"
+                  "pm.collectionVariables.set(\"token\", pm.response.json().data.token);"
                 ]
               }
             }
@@ -306,7 +258,7 @@
             "url": "{{baseUrl}}/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"wrong-password\"\n}",
+              "raw": "{\n  \"email\": \"{{shopEmail}}\",\n  \"password\": \"wrong-password\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -567,16 +519,6 @@
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{shopToken}}",
-                  "type": "string"
-                }
-              ]
             }
           },
           "event": [
@@ -633,16 +575,6 @@
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{shopToken}}",
-                  "type": "string"
-                }
-              ]
             }
           },
           "event": [
@@ -676,16 +608,6 @@
                   "language": "json"
                 }
               }
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{shopToken}}",
-                  "type": "string"
-                }
-              ]
             }
           },
           "event": [

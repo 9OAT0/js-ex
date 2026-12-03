@@ -3,9 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../../models/user.model');
-const response = require('../../utils/response');
-
-const JWT_SECRET = process.env.JWT_SECRET;
+const send = require('../../utils/response');
 
 // ตัด password ออกก่อนส่งกลับ
 function toPublic(user) {
@@ -17,49 +15,40 @@ function toPublic(user) {
 /* สมัครสมาชิก - POST /api/v1/register  body: { email, password, name?, age?, phone? } */
 router.post('/register', async function (req, res) {
   try {
-    const { name, age, email, phone, password } = req.body;
-    if (!email || !password) {
-      return response.badRequest(res, 'email and password are required.');
-    }
+    const { name, age, phone, password } = req.body;
+    const email = (req.body.email || '').trim().toLowerCase();
+    if (!email || !password) return send(res, 400, null, 'email and password are required.');
 
-    // ถ้ายังไม่มีใครถูก approve เลย ให้คนแรก approve อัตโนมัติ (เป็นคนคอย approve คนอื่น)
-    const hasApprovedUser = await User.exists({ approve: true });
+    if (await User.exists({ email })) return send(res, 400, null, 'email already exists.');
 
-    const user = new User({
+    const user = await User.create({
       name, age, email, phone,
-      password: await bcrypt.hash(password, 10),
-      approve: !hasApprovedUser
+      password: await bcrypt.hash(password, 10)   // approve = false (ค่าเริ่มต้น) ต้องรอ approve
     });
-    await user.save();
-
-    const message = user.approve ? 'success' : 'success, waiting for approval';
-    return response.created(res, toPublic(user), message);
+    return send(res, 201, toPublic(user));
   } catch (error) {
-    return response.error(res, error);
+    return send(res, 400, null, error.message);
   }
 });
 
 /* เข้าสู่ระบบ - POST /api/v1/login  body: { email, password } */
 router.post('/login', async function (req, res) {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return response.badRequest(res, 'email and password are required.');
-    }
+    const { password } = req.body;
+    const email = (req.body.email || '').trim().toLowerCase();
+    if (!email || !password) return send(res, 400, null, 'email and password are required.');
 
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+    const user = await User.findOne({ email });
     // ไม่บอกว่าผิดที่ email หรือ password เพื่อไม่ให้เดาได้ว่ามี email นี้ในระบบ
-    if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
-      return response.unauthorized(res, 'invalid email or password.');
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      return send(res, 401, null, 'invalid email or password.');
     }
-    if (!user.approve) {
-      return response.unauthorized(res, 'waiting for approval.');
-    }
+    if (!user.approve) return send(res, 401, null, 'waiting for approval.');
 
-    const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '1h' });
-    return response.ok(res, { token: token, user: toPublic(user) });
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    return send(res, 200, { token, user: toPublic(user) });
   } catch (error) {
-    return response.error(res, error);
+    return send(res, 400, null, error.message);
   }
 });
 

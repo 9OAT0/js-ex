@@ -1,18 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const Order = require('../../models/order.model');
-const response = require('../../utils/response');
+const send = require('../../utils/response');
 
 /* แสดง Order ทุกรายการ - GET /api/v1/orders */
 router.get('/', async function (req, res) {
   try {
-    const orders = await Order.find({})
-      .populate('product', 'name price')
-      .populate('user', 'name email')
-      .sort({ createdAt: -1 });
-    return response.ok(res, orders);
+    const orders = await Order.find({}).populate('product', 'name price'); // แนบชื่อ/ราคาสินค้ามาด้วย
+    return send(res, 200, orders);
   } catch (error) {
-    return response.error(res, error);
+    return send(res, 400, null, error.message);
   }
 });
 
