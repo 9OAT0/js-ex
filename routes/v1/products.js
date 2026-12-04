@@ -82,7 +82,8 @@ router.get('/:id/orders', async function (req, res) {
 router.post('/:id/orders', async function (req, res) {
   try {
     const quantity = Number(req.body.quantity);
-    if (!quantity || quantity < 1) return send(res, 400, null, 'quantity must be at least 1.');
+
+    if (!Number.isInteger(quantity) || quantity < 1) return send(res, 400, null, 'quantity must be a whole number of at least 1.');
 
     const product = await Product.findById(req.params.id);
     if (!product) return send(res, 400, null, 'product not found');

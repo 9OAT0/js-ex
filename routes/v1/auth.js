@@ -5,13 +5,6 @@ const jwt = require('jsonwebtoken');
 const User = require('../../models/user.model');
 const send = require('../../utils/response');
 
-// ตัด password ออกก่อนส่งกลับ
-function toPublic(user) {
-  const obj = user.toObject();
-  delete obj.password;
-  return obj;
-}
-
 /* สมัครสมาชิก - POST /api/v1/register  body: { email, password, name?, age?, phone? } */
 router.post('/register', async function (req, res) {
   try {
@@ -23,9 +16,9 @@ router.post('/register', async function (req, res) {
 
     const user = await User.create({
       name, age, email, phone,
-      password: await bcrypt.hash(password, 10)   // approve = false (ค่าเริ่มต้น) ต้องรอ approve
+      password: await bcrypt.hash(password, 10) 
     });
-    return send(res, 201, toPublic(user));
+    return send(res, 201, { token: token });
   } catch (error) {
     return send(res, 400, null, error.message);
   }
@@ -39,14 +32,14 @@ router.post('/login', async function (req, res) {
     if (!email || !password) return send(res, 400, null, 'email and password are required.');
 
     const user = await User.findOne({ email });
-    // ไม่บอกว่าผิดที่ email หรือ password เพื่อไม่ให้เดาได้ว่ามี email นี้ในระบบ
+
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return send(res, 401, null, 'invalid email or password.');
     }
     if (!user.approve) return send(res, 401, null, 'waiting for approval.');
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    return send(res, 200, { token, user: toPublic(user) });
+    return send(res, 200, { token: token } );
   } catch (error) {
     return send(res, 400, null, error.message);
   }
