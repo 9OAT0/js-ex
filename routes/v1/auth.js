@@ -5,43 +5,58 @@ const jwt = require('jsonwebtoken');
 const User = require('../../models/user.model');
 const send = require('../../utils/response');
 
-/* สมัครสมาชิก - POST /api/v1/register  body: { email, password, name?, age?, phone? } */
-router.post('/register', async function (req, res) {
+router.post('/register', async function (req, res, next) {
   try {
     const { name, age, phone, password } = req.body;
-    const email = (req.body.email || '').trim().toLowerCase();
-    if (!email || !password) return send(res, 400, null, 'email and password are required.');
+    if (typeof req.body.email !== 'string' || typeof password !== 'string') {
+      return send(res, 400, 'email and password are required and must be text.');
+    }
+    const email = req.body.email.trim().toLowerCase();
+    if (!email || !password) return send(res, 400, 'email and password are required.');
 
-    if (await User.exists({ email })) return send(res, 400, null, 'email already exists.');
+    if (await User.exists({ email })) return send(res, 400, 'email already exists.');
+
+    // user คนแรกของระบบ approve
+    const isFirstUser = (await User.countDocuments()) === 0;
 
     const user = await User.create({
       name, age, email, phone,
-      password: await bcrypt.hash(password, 10) 
+      password: await bcrypt.hash(password, 10),
+      approve: isFirstUser
     });
-    return send(res, 201, { token: token });
+
+    const data = user.toObject();
+    delete data.password; // ไม่ส่ง password กลับ
+
+    if (user.approve)
+      return send(res, 201, 'register success, congratulation your first member got approve automatically', data);
+
+    return send(res, 201, 'register success.', data);
   } catch (error) {
-    return send(res, 400, null, error.message);
+    return next(error);
   }
 });
 
-/* เข้าสู่ระบบ - POST /api/v1/login  body: { email, password } */
-router.post('/login', async function (req, res) {
+router.post('/login', async function (req, res, next) {
   try {
     const { password } = req.body;
-    const email = (req.body.email || '').trim().toLowerCase();
-    if (!email || !password) return send(res, 400, null, 'email and password are required.');
+    if (typeof req.body.email !== 'string' || typeof password !== 'string') {
+      return send(res, 400, 'email and password are required and must be text.');
+    }
+    const email = req.body.email.trim().toLowerCase();
+    if (!email || !password) return send(res, 400, 'email and password are required.');
 
     const user = await User.findOne({ email });
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
-      return send(res, 401, null, 'invalid email or password.');
+      return send(res, 401, 'invalid email or password.');
     }
-    if (!user.approve) return send(res, 401, null, 'waiting for approval.');
+    if (!user.approve) return send(res, 401, 'waiting for approval.');
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    return send(res, 200, { token: token } );
+    return send(res, 200, 'login success.', { token: token });
   } catch (error) {
-    return send(res, 400, null, error.message);
+    return next(error);
   }
 });
 

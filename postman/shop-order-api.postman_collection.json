@@ -33,7 +33,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000/api/v1"
+      "value": "http://localhost:3001/api/v1"
     },
     {
       "key": "shopEmail",
@@ -60,6 +60,43 @@
     {
       "name": "1. Auth",
       "item": [
+        {
+          "name": "Register first user (DB ว่าง = approve อัตโนมัติ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Admin Shop\",\n  \"email\": \"admin_{{$timestamp}}@shop.com\",\n  \"password\": \"{{shopPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// ถ้า DB ยังไม่มี user คนนี้จะได้ approve: true ถ้ามี user อยู่แล้วจะได้ false",
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Register shop (waiting for approval)",
           "request": {
