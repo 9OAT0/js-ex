@@ -85,48 +85,14 @@ router.get('/:id/orders', async function (req, res, next) {
     const product = await Product.findById(req.params.id);
     if (!product) return send(res, 400, 'product not found');
 
-    const orders = await Order.find({ product: product._id });
+    // หา Order ที่มีสินค้านี้อยู่ใน items
+    const orders = await Order.find({ 'items.product': product._id }).sort({ createdAt: -1 });
     return send(res, 200, 'get product orders success', orders);
   } catch (error) {
     return next(error);
   }
 });
 
-// เพิ่ม Order ใน Product - POST /api/v1/products/:id/orders  body: { quantity }
-router.post('/:id/orders', async function (req, res, next) {
-  try {
-    const quantity = Number(req.body.quantity);
-
-    if (!Number.isInteger(quantity) || quantity < 1) 
-      return send(res, 400, 'quantity must be a whole number of at least 1.');
-
-    const product = await Product.findById(req.params.id);
-    if (!product) return send(res, 400, 'product not found');
-
-    // Order เกินกว่าใน Stock -> ไม่สามารถเพิ่ม Order ได้
-    if (quantity > product.stock) {
-      return send(res, 400, `not enough stock (in stock: ${product.stock}).`);
-    }
-
-    // ตัด stock: เช็ก "stock ยังพอ" และลด stock ในคำสั่งเดียว
-    // ถ้ามีคนสั่งตัดหน้าไปก่อนจน stock ไม่พอแล้ว คำสั่งนี้จะไม่เจอ product (ได้ null)
-    const updated = await Product.findOneAndUpdate(
-      { _id: product._id, stock: { $gte: quantity } },
-      { $inc: { stock: -quantity } },
-      { returnDocument: 'after' }
-    );
-    if (!updated) return send(res, 400, 'not enough stock.');
-
-    const order = await Order.create({
-      product: product._id,
-      quantity: quantity,
-      price: product.price,
-      total: product.price * quantity
-    });
-    return send(res, 201, 'add order successfully', order);
-  } catch (error) {
-    return next(error);
-  }
-});
+// การสั่งซื้อย้ายไปที่ POST /api/v1/orders แล้ว (สั่งได้หลายสินค้าใน Order เดียว)
 
 module.exports = router;
